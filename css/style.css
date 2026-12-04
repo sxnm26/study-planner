@@ -338,10 +338,10 @@ dialog::backdrop { background: rgba(0, 0, 0, .45); }
 .tt { --time-w: 26px; }
 .tt-head, .tt-body { display: grid; grid-template-columns: var(--time-w) repeat(7, 1fr); }
 .tt-head { position: sticky; top: calc(56px + env(safe-area-inset-top)); z-index: 2; background: var(--surface); padding: 4px 0 6px; }
-.tt-head span { text-align: center; font-size: 13px; font-weight: 700; color: var(--text-2); }
-.tt-head span.today { color: #fff; background: var(--primary); border-radius: 99px; margin: 0 4px; }
-.tt-head span.sun:not(.today) { color: var(--danger); }
-.tt-head span.sat:not(.today) { color: var(--primary); }
+.tt-head > * { text-align: center; border: none; background: none; padding: 2px 0; cursor: pointer; border-radius: 10px; font-size: 13px; font-weight: 700; color: var(--text-2); }
+.tt-head > .today { color: #fff; background: var(--primary); border-radius: 99px; margin: 0 4px; }
+.tt-head > .sun:not(.today) { color: var(--danger); }
+.tt-head > .sat:not(.today) { color: var(--primary); }
 .tt-body { position: relative; border-top: 1px solid var(--border); }
 .tt-times { position: relative; }
 .tt-times span { position: absolute; right: 4px; transform: translateY(-50%); font-size: 11px; color: var(--text-2); font-variant-numeric: tabular-nums; }
@@ -583,7 +583,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .45); }
   background: var(--bg); color: var(--text-2); font-weight: 700; font-size: 13px; cursor: pointer; white-space: nowrap;
 }
 .toggle-chip.on { background: var(--primary-weak); border-color: var(--primary); color: var(--primary); }
-.tt-head span small { display: block; font-size: 11px; font-weight: 600; line-height: 1.1; opacity: .8; }
+.tt-head > * small { display: block; font-size: 11px; font-weight: 600; line-height: 1.1; opacity: .8; }
 .tt-act {
   position: absolute; right: 2px; width: 42%; z-index: 1; margin-top: 1px;
   border: 2px solid var(--surface); border-radius: 5px; padding: 0; cursor: pointer;
@@ -597,3 +597,34 @@ dialog::backdrop { background: rgba(0, 0, 0, .45); }
 .tt-act.live { animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .65; } }
 .tt-sum { margin: 12px 4px 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+
+/* ── 시간표: 선택한 요일 · 하루 기록 ─────────── */
+.tt-head > span:first-child { cursor: default; }
+.tt-head > .sel:not(.today) { background: var(--surface-2); color: var(--text); }
+.tt-head > .sel.today { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--primary); }
+.tt-col.sel { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--primary) 55%, transparent); }
+.tt-act.hl { outline: 3px solid var(--text); outline-offset: 1px; z-index: 2; }
+
+.dl-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 12px; }
+.dl-day {
+  min-height: 48px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 14px; cursor: pointer; line-height: 1.2;
+}
+.dl-day small { font-size: 11px; color: var(--text-2); font-weight: 600; }
+.dl-day.today { color: var(--primary); }
+.dl-day.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.dl-day.on small { color: rgba(255,255,255,.85); }
+
+.dl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.dl { display: flex; align-items: stretch; gap: 10px; padding: 8px 10px; border-radius: 12px; }
+.dl-time { width: 50px; flex: none; font-weight: 800; font-size: 15px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.dl-time small { font-size: 12px; font-weight: 600; color: var(--text-2); }
+.dl-bar { width: 6px; border-radius: 3px; flex: none; }
+.dl-main { flex: 1; display: flex; flex-direction: column; justify-content: center; line-height: 1.35; min-width: 0; }
+.dl-main small { font-size: 13px; color: var(--text-2); }
+.dl.sc { opacity: .75; }
+.dl.sc .dl-main b { font-weight: 600; }
+.dl.act { background: var(--bg); border: 1px solid var(--border); }
+.dl.act .dl-main b { font-size: 16px; }
+.dl.act.hl { border: 2px solid var(--primary); background: var(--primary-weak); }

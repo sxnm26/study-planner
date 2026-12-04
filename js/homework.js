@@ -392,7 +392,6 @@ const Homework = (() => {
         ${list.length ? `<ul class="task-list">${show.map((h) => itemHTML(h, now)).join('')}</ul>
           ${list.length > show.length ? `<a class="link more" href="#homework">외 ${list.length - show.length}개 더 보기</a>` : ''}`
           : UI.empty('남은 숙제가 없어요 👍')}
-        <button class="btn block add-btn" data-action="hw-add">＋ 숙제 추가</button>
       </section>`;
   }
 

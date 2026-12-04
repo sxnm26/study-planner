@@ -278,17 +278,70 @@ const Schedule = (() => {
   }
 
   /** 실제 공부 막대 (일정 블록 위 오른쪽에 겹쳐 표시) */
-  function actualHTML(p, lo) {
+  const pieceKey = (p) => `${p.seg.id}:${p.start}`;
+
+  function actualHTML(p, lo, dow) {
     const sub = Timer.subjectOf(p.seg.subjectId);
     const top = ((p.a - lo) / 30) * SLOT_H;
     const h = Math.max(((p.b - p.a) / 30) * SLOT_H, 3);
     const label = `${sub.name} ${U.hm(p.start)}–${p.seg.live ? '진행 중' : U.hm(p.end)} · ${U.fmtDuration(p.end - p.start)}`;
     return `
-      <button class="tt-act ${p.seg.live ? 'live' : ''}" data-action="tt-act" data-label="${esc(label)}"
+      <button class="tt-act ${p.seg.live ? 'live' : ''} ${pieceKey(p) === selKey ? 'hl' : ''}" data-action="tt-act"
+        data-dow="${dow}" data-key="${esc(pieceKey(p))}"
         ${p.seg.live ? `data-live="tt-act-live" data-start="${p.start}"` : ''}
         style="top:${top}px;height:${h}px;background:${sub.color}" aria-label="실제 공부: ${esc(label)}">
         ${h >= 30 ? `<span>${esc(sub.name)}</span>` : ''}
       </button>`;
+  }
+
+  // ── 하루 기록 (몇 시에 무엇을 했는지 시간순 목록) ──────────
+  let selDay = null; // 선택한 요일 (null이면 오늘, 지난주면 월요일)
+  let selKey = null; // 막대를 눌러 강조할 공부 기록
+
+  function dayLogHTML(dow, dates, pieces, today) {
+    const key = dates[dow];
+    const d = U.parseKey(key);
+    const acts = pieces[key] || [];
+    const items = [
+      ...itemsOn(dow).map((it) => ({ kind: 'sc', a: it.a, b: it.b, it })),
+      ...acts.map((p) => ({ kind: 'act', a: p.a, b: p.b, p })),
+    ].sort((x, y) => x.a - y.a || (x.kind === 'sc' ? -1 : 1));
+    const total = acts.reduce((t, p) => t + (p.end - p.start), 0);
+
+    return `
+      <section class="card" id="day-log">
+        <div class="card-head">
+          <h2>${d.getMonth() + 1}/${d.getDate()} (${WEEK[dow]}) 하루 기록</h2>
+          <span class="muted">공부 <b>${U.fmtDuration(total)}</b></span>
+        </div>
+        <div class="dl-days">
+          ${ORDER.map((x) => `
+            <button class="dl-day ${x === dow ? 'on' : ''} ${x === today ? 'today' : ''}" data-action="tt-day" data-dow="${x}">
+              ${WEEK[x]}<small>${U.parseKey(dates[x]).getDate()}</small>
+            </button>`).join('')}
+        </div>
+        ${items.length ? `<ul class="dl-list">
+          ${items.map((x) => {
+            if (x.kind === 'sc') {
+              const sc = x.it.sc;
+              return `
+              <li class="dl sc">
+                <span class="dl-time">${fmt(x.a)}<br><small>~${fmt(x.b)}</small></span>
+                <span class="dl-bar" style="background:${sc.color}"></span>
+                <span class="dl-main"><b>${esc(sc.title)}</b><small>${TYPES[sc.type] ? TYPES[sc.type].label : '일정'}${sc.place ? ' · ' + esc(sc.place) : ''}</small></span>
+              </li>`;
+            }
+            const p = x.p;
+            const sub = Timer.subjectOf(p.seg.subjectId);
+            return `
+              <li class="dl act ${pieceKey(p) === selKey ? 'hl' : ''}" data-key="${esc(pieceKey(p))}">
+                <span class="dl-time">${U.hm(p.start)}<br><small>~${p.seg.live ? '지금' : U.hm(p.end)}</small></span>
+                <span class="dl-bar" style="background:${sub.color}"></span>
+                <span class="dl-main"><b>⏱️ ${esc(sub.name)} 공부</b><small>${U.fmtDuration(p.end - p.start)}${p.seg.live ? ' · 진행 중' : ''}</small></span>
+              </li>`;
+          }).join('')}
+        </ul>` : UI.empty('이 날은 일정도 공부 기록도 없어요.')}
+      </section>`;
   }
 
   /** 이번 주 과목별 실제 공부 합계 */
@@ -313,11 +366,13 @@ const Schedule = (() => {
   function renderSchedule(el) {
     const showActual = S().settings.ttActual !== false;
     const dates = weekDates();
-    const pieces = showActual ? actualPieces(dates) : {};
+    const allPieces = actualPieces(dates);          // 하루 기록에는 항상 표시
+    const pieces = showActual ? allPieces : {};     // 시간표 위 막대는 켜졌을 때만
     const [lo, hi] = gridRange(pieces);
     lastRange = [lo, hi];
     const height = ((hi - lo) / 30) * SLOT_H;
     const today = weekOff === 0 ? nowInfo().dow : -1;
+    const sel = selDay !== null ? selDay : (today !== -1 ? today : 1);
     const list = S().schedules;
     const md = (k) => { const d = U.parseKey(k); return `${d.getMonth() + 1}/${d.getDate()}`; };
 
@@ -347,23 +402,25 @@ const Schedule = (() => {
         <div class="tt" style="--slot:${SLOT_H}px">
           <div class="tt-head">
             <span></span>
-            ${ORDER.map((d) => `<span class="${d === today ? 'today' : ''} ${d === 0 ? 'sun' : d === 6 ? 'sat' : ''}">${WEEK[d]}<small>${U.parseKey(dates[d]).getDate()}</small></span>`).join('')}
+            ${ORDER.map((d) => `<button type="button" data-action="tt-day" data-dow="${d}" class="${d === today ? 'today' : ''} ${d === sel ? 'sel' : ''} ${d === 0 ? 'sun' : d === 6 ? 'sat' : ''}" aria-label="${WEEK[d]}요일 하루 기록 보기">${WEEK[d]}<small>${U.parseKey(dates[d]).getDate()}</small></button>`).join('')}
           </div>
           <div class="tt-body" style="height:${height}px">
             <div class="tt-times">
               ${hours.map((m) => `<span style="top:${((m - lo) / 30) * SLOT_H}px">${Math.floor(m / 60) % 24}</span>`).join('')}
             </div>
             ${ORDER.map((d) => `
-              <div class="tt-col ${d === today ? 'today' : ''}" data-dow="${d}">
+              <div class="tt-col ${d === today ? 'today' : ''} ${d === sel ? 'sel' : ''}" data-dow="${d}">
                 ${layout(itemsOn(d)).map((it) => blockHTML(it, lo)).join('')}
-                ${(pieces[dates[d]] || []).map((p) => actualHTML(p, lo)).join('')}
+                ${(pieces[dates[d]] || []).map((p) => actualHTML(p, lo, d)).join('')}
                 ${d === today ? '<div class="tt-now" data-live="tt-now"></div>' : ''}
               </div>`).join('')}
           </div>
         </div>
         ${showActual ? actualSummaryHTML(pieces) : ''}
-        <p class="hint">블록을 누르면 수정할 수 있어요.${showActual ? ' 오른쪽 색 막대는 타이머로 실제 공부한 시간이에요(누르면 자세히).' : ''} 새벽 5시 전 시간은 전날 칸에 이어서 보여요.</p>
+        <p class="hint">요일을 누르면 아래에 그날 몇 시에 무엇을 했는지 시간순으로 보여요.${showActual ? ' 오른쪽 색 막대는 타이머로 실제 공부한 시간이에요.' : ''} 일정 블록을 누르면 수정할 수 있어요.</p>
       </section>
+
+      ${dayLogHTML(sel, dates, allPieces, today)}
 
       ${list.length ? `
       <section class="card">
@@ -439,7 +496,15 @@ const Schedule = (() => {
   App.on('sc-seed', seedMine);
   App.on('tt-week', (el) => { weekOff = Math.min(0, weekOff + Number(el.dataset.n)); App.render(); });
   App.on('tt-actual', () => Store.update((s) => { s.settings.ttActual = s.settings.ttActual === false; }));
-  App.on('tt-act', (el) => UI.toast(el.dataset.label));
+  App.on('tt-day', (el) => { selDay = Number(el.dataset.dow); selKey = null; App.render(); });
+  // 막대를 누르면 그 요일의 하루 기록을 열고 해당 공부 기록을 강조
+  App.on('tt-act', (el) => {
+    selDay = Number(el.dataset.dow);
+    selKey = el.dataset.key;
+    App.render();
+    const row = U.$(`.dl[data-key="${CSS.escape(selKey)}"]`);
+    if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
 
   return { itemsOn, nowInfo, range, fmt };
 })();
