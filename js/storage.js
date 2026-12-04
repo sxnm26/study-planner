@@ -1,6 +1,24 @@
-/* localStorage 저장소 — 앱 전체 데이터를 하나의 키에 JSON으로 저장한다. */
+/* localStorage 저장소 — 프로필(가족 구성원)마다 데이터를 따로 JSON으로 저장한다.
+ *  studyApp.profiles = { current: 'p1', list: [{ id, name, emoji }] }
+ *  studyApp.v1       = 첫 번째 프로필('p1')의 데이터 (예전 데이터 그대로)
+ *  studyApp.v1.<id>  = 추가한 프로필의 데이터
+ */
 const Store = (() => {
-  const KEY = 'studyApp.v1';
+  const PKEY = 'studyApp.profiles';
+  const keyOf = (id) => (id === 'p1' ? 'studyApp.v1' : `studyApp.v1.${id}`);
+
+  function loadProfiles() {
+    try {
+      const p = JSON.parse(localStorage.getItem(PKEY));
+      if (p && Array.isArray(p.list) && p.list.length) {
+        if (!p.list.some((x) => x.id === p.current)) p.current = p.list[0].id;
+        return p;
+      }
+    } catch (e) { /* 아래 기본값 */ }
+    return { current: 'p1', list: [{ id: 'p1', name: '나', emoji: '🙂' }] };
+  }
+  let profiles = loadProfiles();
+  let KEY = keyOf(profiles.current);
 
   const defaults = () => ({
     version: 1,
@@ -51,6 +69,45 @@ const Store = (() => {
     }
   }
 
+  function saveProfiles() {
+    try { localStorage.setItem(PKEY, JSON.stringify(profiles)); } catch (e) { console.error(e); }
+  }
+
+  /** 다른 프로필로 바꾸기 */
+  function switchTo(id) {
+    if (!profiles.list.some((x) => x.id === id)) return;
+    profiles.current = id;
+    saveProfiles();
+    KEY = keyOf(id);
+    state = load();
+    listeners.forEach((fn) => fn(state));
+  }
+
+  function addProfile(name, emoji) {
+    const id = `p${Date.now().toString(36)}`;
+    profiles.list.push({ id, name, emoji });
+    saveProfiles();
+    return id;
+  }
+
+  function editProfile(id, name, emoji) {
+    const p = profiles.list.find((x) => x.id === id);
+    if (!p) return;
+    Object.assign(p, { name, emoji });
+    saveProfiles();
+    listeners.forEach((fn) => fn(state));
+  }
+
+  /** 프로필과 그 데이터를 지운다 (마지막 하나는 지울 수 없음) */
+  function removeProfile(id) {
+    if (profiles.list.length <= 1) return false;
+    profiles.list = profiles.list.filter((x) => x.id !== id);
+    localStorage.removeItem(keyOf(id));
+    if (profiles.current === id) switchTo(profiles.list[0].id);
+    else { saveProfiles(); listeners.forEach((fn) => fn(state)); }
+    return true;
+  }
+
   function save() {
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
@@ -63,15 +120,23 @@ const Store = (() => {
 
   // 다른 탭에서 데이터를 바꾸면 이 탭도 갱신
   window.addEventListener('storage', (e) => {
-    if (e.key === KEY) {
+    if (e.key === PKEY) {
+      profiles = loadProfiles();
+      KEY = keyOf(profiles.current);
+      state = load();
+      listeners.forEach((fn) => fn(state));
+    } else if (e.key === KEY) {
       state = load();
       listeners.forEach((fn) => fn(state));
     }
   });
 
   return {
-    KEY,
+    get KEY() { return KEY; },
     get: () => state,
+    profiles: () => profiles.list,
+    currentProfile: () => profiles.list.find((x) => x.id === profiles.current),
+    switchTo, addProfile, editProfile, removeProfile,
     /** 상태를 바꾸고 저장: Store.update(s => { s.subjects.push(...) }) */
     update(mutator) {
       mutator(state);
