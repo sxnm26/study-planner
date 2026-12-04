@@ -15,9 +15,7 @@
     // CSS가 적용되기 전에 테마를 정해서 화면 깜빡임을 막는다.
     (function () {
       try {
-        var p = JSON.parse(localStorage.getItem('studyApp.profiles') || '{}');
-        var k = !p.current || p.current === 'p1' ? 'studyApp.v1' : 'studyApp.v1.' + p.current;
-        var s = JSON.parse(localStorage.getItem(k) || '{}');
+        var s = JSON.parse(localStorage.getItem('studyApp.v1') || '{}');
         var t = (s.settings && s.settings.theme) || 'system';
         if (t === 'system') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         document.documentElement.dataset.theme = t;
@@ -30,7 +28,6 @@
   <header class="app-header">
     <h1 id="page-title">홈</h1>
     <div class="header-actions">
-      <button id="profile-btn" class="profile-chip" type="button" data-action="profile-open" aria-label="프로필 바꾸기">🙂</button>
       <button id="gem-btn" class="gem-chip" type="button" data-action="shop-open" aria-label="보석 상점">💎 0</button>
       <button id="theme-toggle" class="icon-btn" type="button" aria-label="테마 변경"></button>
     </div>
@@ -74,6 +71,5 @@
   <script src="js/schedule.js"></script>
   <script src="js/notify.js"></script>
   <script src="js/streak.js"></script>
-  <script src="js/profiles.js"></script>
 </body>
 </html>
