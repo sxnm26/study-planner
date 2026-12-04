@@ -82,9 +82,61 @@ const Schedule = (() => {
   /** 목록 정렬용: 월요일부터 셀 때 첫 요일 */
   const firstDay = (sc) => Math.min(...sc.days.map((d) => ORDER.indexOf(d)));
 
+  // ── 실제 공부 기록 겹쳐 보기 ─────────────────────────
+  let weekOff = 0; // 0 = 이번 주, -1 = 지난주 …
+
+  /** 시간표 기준 '오늘' 날짜 (새벽 5시 전이면 어제) */
+  function studyToday(now = Date.now()) {
+    const d = new Date(now);
+    if (d.getHours() * 60 + d.getMinutes() < BOUNDARY) d.setDate(d.getDate() - 1);
+    return U.dateKey(d);
+  }
+
+  /** 보고 있는 주의 요일 → 날짜 { 1:'2026-12-07', … 0:'2026-12-13' } */
+  function weekDates(off = weekOff, now = Date.now()) {
+    const t = studyToday(now);
+    const mon = U.addDays(t, -((U.parseKey(t).getDay() + 6) % 7) + 7 * off);
+    const map = {};
+    ORDER.forEach((d, i) => { map[d] = U.addDays(mon, i); });
+    return map;
+  }
+
+  /** 타이머 기록 + 진행 중인 구간 */
+  function segments(now = Date.now()) {
+    const a = S().timer.active;
+    const list = S().studyLogs.slice();
+    if (a && a.startedAt) list.push({ id: 'live', subjectId: a.subjectId, start: a.startedAt, end: Math.max(now, a.startedAt), live: true });
+    return list;
+  }
+
+  /**
+   * 공부 기록을 시간표 칸 단위로 자른다 (새벽 5시 기준, 시간표와 같은 규칙)
+   * → { 'YYYY-MM-DD': [{ seg, a, b }] }  a·b는 그 날 0시부터의 분 (5시 전이면 +1440)
+   */
+  function actualPieces(dates, now = Date.now()) {
+    const want = new Set(Object.values(dates));
+    const out = {};
+    for (const seg of segments(now)) {
+      let cur = seg.start;
+      while (cur < seg.end) {
+        const d = new Date(cur);
+        if (d.getHours() * 60 + d.getMinutes() < BOUNDARY) d.setDate(d.getDate() - 1);
+        const day0 = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+        const next = Math.min(seg.end, new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, BOUNDARY).getTime());
+        const key = U.dateKey(day0);
+        if (want.has(key)) {
+          (out[key] = out[key] || []).push({ seg, a: (cur - day0) / 60000, b: (next - day0) / 60000, start: cur, end: next });
+        }
+        cur = next;
+      }
+    }
+    return out;
+  }
+
   /** 시간표 표시 범위 (일정에 맞춰 자동, 정시 단위) */
-  function gridRange() {
+  function gridRange(pieces = {}) {
     const all = S().schedules.map(range);
+    Object.values(pieces).flat().forEach((p) => all.push([p.a, p.b]));
     if (!all.length) return [8 * 60, 22 * 60];
     let lo = Math.floor(Math.min(...all.map((r) => r[0])) / 60) * 60;
     let hi = Math.ceil(Math.max(...all.map((r) => r[1])) / 60) * 60;
@@ -225,11 +277,49 @@ const Schedule = (() => {
       </button>`;
   }
 
+  /** 실제 공부 막대 (일정 블록 위 오른쪽에 겹쳐 표시) */
+  function actualHTML(p, lo) {
+    const sub = Timer.subjectOf(p.seg.subjectId);
+    const top = ((p.a - lo) / 30) * SLOT_H;
+    const h = Math.max(((p.b - p.a) / 30) * SLOT_H, 3);
+    const label = `${sub.name} ${U.hm(p.start)}–${p.seg.live ? '진행 중' : U.hm(p.end)} · ${U.fmtDuration(p.end - p.start)}`;
+    return `
+      <button class="tt-act ${p.seg.live ? 'live' : ''}" data-action="tt-act" data-label="${esc(label)}"
+        ${p.seg.live ? `data-live="tt-act-live" data-start="${p.start}"` : ''}
+        style="top:${top}px;height:${h}px;background:${sub.color}" aria-label="실제 공부: ${esc(label)}">
+        ${h >= 30 ? `<span>${esc(sub.name)}</span>` : ''}
+      </button>`;
+  }
+
+  /** 이번 주 과목별 실제 공부 합계 */
+  function actualSummaryHTML(pieces) {
+    const sum = {};
+    Object.values(pieces).flat().forEach((p) => { sum[p.seg.subjectId] = (sum[p.seg.subjectId] || 0) + (p.end - p.start); });
+    const ids = Object.keys(sum).sort((x, y) => sum[y] - sum[x]);
+    const total = ids.reduce((t, id) => t + sum[id], 0);
+    if (!ids.length) return `<p class="hint">이 주에는 타이머 공부 기록이 없어요.</p>`;
+    return `
+      <div class="tt-sum">
+        <b>실제 공부 ${U.fmtDuration(total)}</b>
+        <ul class="legend">${ids.map((id) => {
+          const sub = Timer.subjectOf(id);
+          return `<li><span class="dot" style="--c:${sub.color}"></span>${esc(sub.name)} <b>${U.fmtDuration(sum[id])}</b></li>`;
+        }).join('')}</ul>
+      </div>`;
+  }
+
+  let lastRange = [8 * 60, 22 * 60]; // 현재 시각 선 위치 계산용
+
   function renderSchedule(el) {
-    const [lo, hi] = gridRange();
+    const showActual = S().settings.ttActual !== false;
+    const dates = weekDates();
+    const pieces = showActual ? actualPieces(dates) : {};
+    const [lo, hi] = gridRange(pieces);
+    lastRange = [lo, hi];
     const height = ((hi - lo) / 30) * SLOT_H;
-    const { dow: today } = nowInfo();
+    const today = weekOff === 0 ? nowInfo().dow : -1;
     const list = S().schedules;
+    const md = (k) => { const d = U.parseKey(k); return `${d.getMonth() + 1}/${d.getDate()}`; };
 
     const hours = [];
     for (let m = lo; m < hi; m += 60) hours.push(m);
@@ -244,10 +334,20 @@ const Schedule = (() => {
           ${UI.empty('아직 일정이 없어요.')}
           <button class="btn block primary" data-action="sc-seed">내 시간표 불러오기 (스프레드시트 기준)</button>
           <p class="hint center">학교 5일, 학원·과외 7개 일정이 한 번에 들어가요. 나중에 수정할 수 있어요.</p>` : ''}
+        <div class="tt-tools">
+          <div class="tt-week">
+            <button class="icon-btn" data-action="tt-week" data-n="-1" aria-label="지난주">‹</button>
+            <span>${weekOff === 0 ? '이번 주' : weekOff === -1 ? '지난주' : `${md(dates[1])} 주`}<small>${md(dates[1])}~${md(dates[0])}</small></span>
+            <button class="icon-btn" data-action="tt-week" data-n="1" aria-label="다음 주">›</button>
+          </div>
+          <button class="toggle-chip ${showActual ? 'on' : ''}" data-action="tt-actual" aria-pressed="${showActual}">
+            ⏱️ 실제 공부 ${showActual ? '켜짐' : '꺼짐'}
+          </button>
+        </div>
         <div class="tt" style="--slot:${SLOT_H}px">
           <div class="tt-head">
             <span></span>
-            ${ORDER.map((d) => `<span class="${d === today ? 'today' : ''} ${d === 0 ? 'sun' : d === 6 ? 'sat' : ''}">${WEEK[d]}</span>`).join('')}
+            ${ORDER.map((d) => `<span class="${d === today ? 'today' : ''} ${d === 0 ? 'sun' : d === 6 ? 'sat' : ''}">${WEEK[d]}<small>${U.parseKey(dates[d]).getDate()}</small></span>`).join('')}
           </div>
           <div class="tt-body" style="height:${height}px">
             <div class="tt-times">
@@ -256,11 +356,13 @@ const Schedule = (() => {
             ${ORDER.map((d) => `
               <div class="tt-col ${d === today ? 'today' : ''}" data-dow="${d}">
                 ${layout(itemsOn(d)).map((it) => blockHTML(it, lo)).join('')}
+                ${(pieces[dates[d]] || []).map((p) => actualHTML(p, lo)).join('')}
                 ${d === today ? '<div class="tt-now" data-live="tt-now"></div>' : ''}
               </div>`).join('')}
           </div>
         </div>
-        <p class="hint">블록을 누르면 수정할 수 있어요. 새벽 5시 전 시간은 전날 칸에 이어서 보여요.</p>
+        ${showActual ? actualSummaryHTML(pieces) : ''}
+        <p class="hint">블록을 누르면 수정할 수 있어요.${showActual ? ' 오른쪽 색 막대는 타이머로 실제 공부한 시간이에요(누르면 자세히).' : ''} 새벽 5시 전 시간은 전날 칸에 이어서 보여요.</p>
       </section>
 
       ${list.length ? `
@@ -290,9 +392,13 @@ const Schedule = (() => {
 
   /** 현재 시각 빨간 선 위치 갱신 */
   function tick(now = Date.now()) {
+    // 진행 중인 공부 막대는 매초 길어진다
+    U.$$('[data-live="tt-act-live"]').forEach((e) => {
+      e.style.height = `${Math.max(((now - Number(e.dataset.start)) / 60000 / 30) * SLOT_H, 3)}px`;
+    });
     const line = U.$('[data-live="tt-now"]');
     if (!line) return;
-    const [lo, hi] = gridRange();
+    const [lo, hi] = lastRange;
     const { min } = nowInfo(now);
     if (min < lo || min > hi) { line.style.display = 'none'; return; }
     line.style.display = '';
@@ -331,6 +437,9 @@ const Schedule = (() => {
   App.on('sc-add', () => scheduleSheet());
   App.on('sc-edit', (el) => scheduleSheet(el.dataset.id));
   App.on('sc-seed', seedMine);
+  App.on('tt-week', (el) => { weekOff = Math.min(0, weekOff + Number(el.dataset.n)); App.render(); });
+  App.on('tt-actual', () => Store.update((s) => { s.settings.ttActual = s.settings.ttActual === false; }));
+  App.on('tt-act', (el) => UI.toast(el.dataset.label));
 
   return { itemsOn, nowInfo, range, fmt };
 })();
