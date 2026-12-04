@@ -88,15 +88,5 @@ const UI = (() => {
     return `<p class="empty">${esc(text)}</p>`;
   }
 
-  /** 플래너 탭 안의 '할 일 | 숙제' 전환 */
-  function subnav(active) {
-    const od = typeof Homework !== 'undefined' ? Homework.overdueCount() : 0;
-    return `
-      <nav class="subnav" aria-label="플래너 메뉴">
-        <a href="#planner" class="${active === 'planner' ? 'on' : ''}">할 일</a>
-        <a href="#homework" class="${active === 'homework' ? 'on' : ''}">숙제${od ? `<span class="count">${od}</span>` : ''}</a>
-      </nav>`;
-  }
-
-  return { PALETTE, sheet, toast, colorField, readColor, empty, subnav };
+  return { PALETTE, sheet, toast, colorField, readColor, empty };
 })();

@@ -14,8 +14,7 @@ const Store = (() => {
     studyLogs: [],                  // 공부 기록 구간
     tasks: [],                      // 플래너 할 일 (2단계)
     schedules: [],                  // 시간표·학원 일정 (3단계)
-    homeworks: [],                  // 숙제 (4단계)
-    alerts: [],                     // 앱 안 알림 배너 (4단계)
+    alerts: [],                     // 앱 안 알림 배너 (연속 기록)
     streak: {                       // 연속 기록 (6단계)
       gems: 0,                      // 보석 잔액
       ledger: [],                   // 보석 내역 [{ key, amount, label, at }]
@@ -37,6 +36,9 @@ const Store = (() => {
       if (!raw) return defaults();
       const data = JSON.parse(raw);
       const base = defaults();
+      // 숙제 기능 삭제: 예전에 저장된 숙제 데이터 정리
+      delete data.homeworks;
+      if (data.settings) delete data.settings.hwRemind;
       // 새 단계에서 필드가 추가돼도 기존 데이터가 깨지지 않게 기본값과 합친다.
       return {
         ...base, ...data,

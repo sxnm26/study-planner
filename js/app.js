@@ -1,8 +1,8 @@
 /* 앱 뼈대: 탭 라우팅, 홈 카드 조립, 클릭 액션 위임, 1초 tick, 테마 */
 const App = (() => {
   const { $, $$ } = U;
-  const TABS = { home: '홈', planner: '플래너', homework: '숙제', timer: '타이머', schedule: '시간표' };
-  const PARENT = { homework: 'planner' }; // 숙제 화면은 하단 탭에서 '플래너'로 표시
+  const TABS = { home: '홈', planner: '플래너', timer: '타이머', schedule: '시간표' };
+  const PARENT = {};
 
   const views = {};      // 탭 이름 → render(el)
   const homeCards = [];  // { order, render() → HTML }

@@ -154,12 +154,12 @@ const Streak = (() => {
       freezeUse.forEach(({ k, count: c }) => {
         s.streak.freezes--;
         s.streak.frozenDays.push(k);
-        s.alerts.unshift({ id: U.uid(), hwId: null, go: 'home', at: now, title: `🧊 보호권을 사용했어요`, body: `${md(k)}에 목표를 못 채웠지만 ${c}일 연속이 이어졌어요` });
+        s.alerts.unshift({ id: U.uid(), go: 'home', at: now, title: `🧊 보호권을 사용했어요`, body: `${md(k)}에 목표를 못 채웠지만 ${c}일 연속이 이어졌어요` });
       });
       badges.forEach((m) => {
         s.streak.badges[m] = today;
         addGems(s, `badge:${m}`, BADGE_GEMS[m], `${m}일 연속 배지`);
-        s.alerts.unshift({ id: U.uid(), hwId: null, go: 'home', at: now, title: `${BADGE_ICON[m]} ${m}일 연속 배지 획득!`, body: `보석 ${BADGE_GEMS[m]}💎를 받았어요` });
+        s.alerts.unshift({ id: U.uid(), go: 'home', at: now, title: `${BADGE_ICON[m]} ${m}일 연속 배지 획득!`, body: `보석 ${BADGE_GEMS[m]}💎를 받았어요` });
       });
       if (celebrate) s.streak.celebrated = { date: today, level: celebrate };
       if (remind) s.streak.remindedOn = today;
@@ -172,9 +172,9 @@ const Streak = (() => {
       const cur = timeline(now).current;
       const title = cur ? `🔥 ${cur}일 연속이 끊기기 전에!` : '🔥 오늘 연속 기록을 시작해 볼까요?';
       const body = todayMessage(todayEv);
-      Homework.notify(title, body, 'streak-reminder');
+      Notify.show(title, body, 'streak-reminder');
       Store.update((s) => {
-        s.alerts.unshift({ id: U.uid(), hwId: null, go: 'home', at: now, title, body });
+        s.alerts.unshift({ id: U.uid(), go: 'home', at: now, title, body });
         s.alerts = s.alerts.slice(0, 5);
       });
     }
@@ -376,6 +376,7 @@ const Streak = (() => {
           <span>아직 성공하지 못한 날 저녁에 알림 받기</span>
         </label>
         <label class="field"><span>알림 시각</span><input type="time" name="rem" value="${rem || '21:00'}"></label>
+        ${Notify.permissionHTML()}
         <p class="hint" style="margin:0">목표를 바꾸면 지난 날도 새 기준으로 다시 계산돼요. 이미 받은 보석·배지와 보호권을 쓴 날은 그대로 남아요.</p>`,
       onSubmit(fd) {
         const g = Number(fd.get('goal'));

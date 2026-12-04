@@ -195,7 +195,6 @@ const Planner = (() => {
     const od = selected === today ? overdue() : [];
 
     el.innerHTML = `
-      ${UI.subnav('planner')}
       <section class="card planner-nav">
         <div class="date-head">
           <button class="icon-btn" data-action="plan-shift" data-n="-1" aria-label="이전 날">‹</button>

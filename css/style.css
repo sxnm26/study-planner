@@ -374,23 +374,6 @@ dialog::backdrop { background: rgba(0, 0, 0, .45); }
 .field-row { display: flex; gap: 10px; }
 .field-row .field { flex: 1; }
 
-/* ── 플래너 하위 메뉴 (할 일 | 숙제) ───────── */
-.subnav { display: flex; gap: 4px; padding: 4px; background: var(--surface-2); border-radius: 14px; }
-.subnav a {
-  flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px;
-  border-radius: 11px; color: var(--text-2); text-decoration: none; font-weight: 700;
-}
-.subnav a.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
-.subnav .count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--danger); color: #fff; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; }
-
-/* ── 숙제 ─────────────────────────────────── */
-.hw-due { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--text-2); margin-top: 2px; }
-.hw-due small { font-size: 12px; }
-.left { flex: none; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--surface-2); color: var(--text-2); font-variant-numeric: tabular-nums; }
-.left.soon { background: color-mix(in srgb, var(--warning) 18%, transparent); color: var(--warning); }
-.left.over { background: var(--danger); color: #fff; }
-.task.hw.over { border-color: var(--danger); border-left-color: var(--danger); background: var(--danger-weak); }
-.task.hw.over .task-content { color: var(--danger); }
 .group-title { font-size: 14px; margin: 4px 0 8px; color: var(--text-2); }
 .group-title.over { color: var(--danger); }
 .group-title + .task-list + .group-title, .task-list + .group-title { margin-top: 16px; }

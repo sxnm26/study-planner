@@ -342,7 +342,7 @@ const Timer = (() => {
 
   // ── 등록 ─────────────────────────────────────────
   App.registerView('timer', renderTimer);
-  // 홈 순서: 5 진행 중 타이머 · 20 할 일 · 30 숙제 · 40 공부 시간 · 50 연속 기록
+  // 홈 순서: 5 진행 중 타이머 · 20 할 일 · 40 공부 시간 · 50 연속 기록
   App.registerHomeCard(5, () => heroHTML(true));
   App.registerHomeCard(40, homeCard);
   App.onTick(tick);
@@ -356,6 +356,6 @@ const Timer = (() => {
   App.on('subject-defaults', addDefaultSubjects);
   App.on('log-delete', (el) => deleteLog(el.dataset.id, !!el.dataset.split));
 
-  // 다른 모듈(플래너·숙제·연속 기록)에서 쓰는 공개 API
+  // 다른 모듈(플래너·연속 기록)에서 쓰는 공개 API
   return { subjects, subjectOf, msOnDay, totalsByDay, sessionElapsed };
 })();
