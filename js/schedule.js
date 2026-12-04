@@ -300,17 +300,17 @@ const Schedule = (() => {
       </div>`;
   }
 
-  /** 하루 시간표 표시 범위 (기본 08시~새벽 3시, 그날 일정·공부에 맞춰 늘어남) */
+  /** 하루 시간표 표시 범위 (기본 06시~새벽 3시, 그날 일정·공부에 맞춰 늘어남) */
   function dayRange(items, acts) {
     const all = [...items.map((it) => [it.a, it.b]), ...acts.map((p) => [p.a, p.b])];
-    // 기본은 08:00 ~ 새벽 03:00, 그보다 이르거나 늦은 일정·공부가 있으면 그만큼 늘린다
-    const lo = Math.min(8 * 60, ...all.map((r) => Math.floor(r[0] / 60) * 60));
+    // 기본은 06:00 ~ 새벽 03:00, 그보다 이르거나 늦은 일정·공부가 있으면 그만큼 늘린다
+    const lo = Math.min(6 * 60, ...all.map((r) => Math.floor(r[0] / 60) * 60));
     const hi = Math.max(27 * 60, ...all.map((r) => Math.ceil(r[1] / 60) * 60));
     return [lo, hi];
   }
 
   let selDay = null;                 // 보고 있는 요일 (null이면 오늘, 지난주면 월요일)
-  let lastRange = [8 * 60, 27 * 60]; // 현재 시각 선 위치 계산용
+  let lastRange = [6 * 60, 27 * 60]; // 현재 시각 선 위치 계산용
 
   function renderSchedule(el) {
     const showActual = S().settings.ttActual !== false;

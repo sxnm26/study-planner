@@ -142,8 +142,10 @@ const Streak = (() => {
     const celebrate = todayEv.level > cel ? todayEv.level : 0;
     const rem = S().settings.streakReminder;
     const remind = rem && st.remindedOn !== today && todayEv.level === 0 && now >= U.toMs(today, rem);
+    // 오늘 성공했으면 남아 있는 저녁 알림 배너를 지운다
+    const staleReminder = todayEv.level > 0 && S().alerts.some(isReminder);
 
-    if (!awards.length && !freezeUse.length && !badges.length && !celebrate && !remind && st.processedUntil === yesterday) return;
+    if (!awards.length && !freezeUse.length && !badges.length && !celebrate && !remind && !staleReminder && st.processedUntil === yesterday) return;
 
     let todayGems = 0;
     Store.update((s) => {
@@ -163,6 +165,7 @@ const Streak = (() => {
       });
       if (celebrate) s.streak.celebrated = { date: today, level: celebrate };
       if (remind) s.streak.remindedOn = today;
+      if (staleReminder) s.alerts = s.alerts.filter((a) => !isReminder(a));
       s.streak.processedUntil = yesterday;
       s.alerts = s.alerts.slice(0, 5);
     });
@@ -174,22 +177,41 @@ const Streak = (() => {
       const body = todayMessage(todayEv);
       Notify.show(title, body, 'streak-reminder');
       Store.update((s) => {
-        s.alerts.unshift({ id: U.uid(), go: 'home', at: now, title, body });
+        s.alerts.unshift({ id: U.uid(), kind: 'streak-reminder', go: 'home', at: now, title, body });
         s.alerts = s.alerts.slice(0, 5);
       });
     }
+    if (staleReminder) closeSystemReminder();
+  }
+
+  /** 저녁 알림 배너인지 (예전에 저장된 배너는 제목으로 구분) */
+  function isReminder(a) {
+    return a.kind === 'streak-reminder' || /연속이 끊기기 전에|오늘 연속 기록을 시작/.test(a.title || '');
+  }
+
+  /** 휴대폰 알림 목록에 남은 저녁 알림도 닫기 */
+  async function closeSystemReminder() {
+    try {
+      const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+      if (!reg) return;
+      (await reg.getNotifications({ tag: 'streak-reminder' })).forEach((n) => n.close());
+    } catch (e) { /* 지원하지 않는 브라우저 */ }
   }
 
   // ── 문구 ─────────────────────────────────────────
   function todayMessage(ev) {
     const needStudy = fmtDuration(ceilMin(Math.max(0, goalMs() - ev.study)));
     const left = ev.tasks.total - ev.tasks.done;
-    if (ev.level === 2) return '🌟 완벽한 하루! 공부 목표와 할 일을 모두 해냈어요';
+    const goal = fmtDuration(goalMs());
+    if (ev.level === 2) return `🌟 완벽한 하루! 공부 ${goal}과 할 일 ${ev.tasks.total}개를 모두 해냈어요`;
     if (ev.level === 1) {
+      const why = ev.studyOk
+        ? `공부 ${goal} 달성으로 오늘 성공!`
+        : `할 일 ${ev.tasks.done}개 모두 완료로 오늘 성공!`;
       const more = ev.studyOk
         ? (ev.tasks.total ? `할 일 ${left}개를 마저 끝내면` : '할 일을 추가해 모두 끝내면')
         : `${needStudy} 더 공부하면`;
-      return `✅ 오늘 성공! ${more} 완벽한 성공 🌟`;
+      return `✅ ${why} ${more} 완벽한 성공 🌟`;
     }
     return ev.tasks.total
       ? `${needStudy} 더 공부하거나 할 일 ${left}개를 끝내면 성공`
