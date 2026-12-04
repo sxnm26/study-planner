@@ -562,11 +562,12 @@ dialog::backdrop { background: rgba(0, 0, 0, .45); }
 .dv-head, .dv-body { display: grid; grid-template-columns: var(--time-w) 1fr; }
 .dv.two .dv-head, .dv.two .dv-body { grid-template-columns: var(--time-w) 1fr 1fr; }
 .dv-head { position: sticky; top: calc(56px + env(safe-area-inset-top)); z-index: 4; background: var(--surface); padding: 4px 0 6px; font-size: 13px; font-weight: 700; color: var(--text-2); text-align: center; }
-.dv-body { position: relative; border-top: 1px solid var(--border); margin-top: 8px; }
+.dv-body { position: relative; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); margin-top: 8px; }
 .dv-times { position: relative; }
 .dv-times span { position: absolute; right: 8px; transform: translateY(-50%); font-size: 13px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
 .dv-times span.half { font-size: 11px; font-weight: 600; color: var(--text-2); }
 .dv-times span:first-child { transform: none; }
+.dv-times span:last-child { transform: translateY(-100%); }
 .dv-col {
   position: relative; border-left: 1px solid var(--border);
   /* 1시간마다 실선, 30분마다 옅은 선 */

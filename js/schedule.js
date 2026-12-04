@@ -300,18 +300,17 @@ const Schedule = (() => {
       </div>`;
   }
 
-  /** 하루 시간표 표시 범위 (그날 일정·공부에 맞춰 자동, 정시 단위, 최소 6시간) */
+  /** 하루 시간표 표시 범위 (기본 08~24시, 그날 일정·공부에 맞춰 늘어남) */
   function dayRange(items, acts) {
     const all = [...items.map((it) => [it.a, it.b]), ...acts.map((p) => [p.a, p.b])];
-    if (!all.length) return [8 * 60, 22 * 60];
-    const lo = Math.floor(Math.min(...all.map((r) => r[0])) / 60) * 60;
-    let hi = Math.ceil(Math.max(...all.map((r) => r[1])) / 60) * 60;
-    if (hi - lo < 6 * 60) hi = lo + 6 * 60;
+    // 기본은 08:00 ~ 24:00, 그보다 이르거나 늦은 일정·공부가 있으면 그만큼 늘린다
+    const lo = Math.min(8 * 60, ...all.map((r) => Math.floor(r[0] / 60) * 60));
+    const hi = Math.max(24 * 60, ...all.map((r) => Math.ceil(r[1] / 60) * 60));
     return [lo, hi];
   }
 
   let selDay = null;                 // 보고 있는 요일 (null이면 오늘, 지난주면 월요일)
-  let lastRange = [8 * 60, 22 * 60]; // 현재 시각 선 위치 계산용
+  let lastRange = [8 * 60, 24 * 60]; // 현재 시각 선 위치 계산용
 
   function renderSchedule(el) {
     const showActual = S().settings.ttActual !== false;
@@ -329,7 +328,7 @@ const Schedule = (() => {
     const idx = ORDER.indexOf(sel);
 
     const slots = [];
-    for (let m = lo; m < hi; m += 30) slots.push(m);
+    for (let m = lo; m <= hi; m += 30) slots.push(m);
 
     el.innerHTML = `
       <section class="card tt-card">
@@ -367,7 +366,7 @@ const Schedule = (() => {
           <div class="dv-head"><span></span><span>일정</span>${showActual ? '<span>실제 공부</span>' : ''}</div>
           <div class="dv-body" style="height:${height}px">
             <div class="dv-times">
-              ${slots.map((m) => `<span class="${m % 60 ? 'half' : ''}" style="top:${((m - lo) / 30) * SLOT_H}px">${fmt(m)}</span>`).join('')}
+              ${slots.map((m) => `<span class="${m % 60 ? 'half' : ''}" style="top:${((m - lo) / 30) * SLOT_H}px">${m === 1440 ? '24:00' : fmt(m)}</span>`).join('')}
             </div>
             <div class="dv-col">${items.map((it) => blockHTML(it, lo)).join('')}</div>
             ${showActual ? `<div class="dv-col act">${acts.map((p) => actualHTML(p, lo)).join('')}</div>` : ''}
