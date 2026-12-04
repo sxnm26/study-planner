@@ -74,6 +74,42 @@ const Timer = (() => {
     return ms;
   }
 
+  // ── 알림창에 타이머 표시 ─────────────────────────
+  // 타이머 상태가 바뀌거나(시작·일시정지·종료) 1분이 지나면 알림을 다시 띄운다.
+  // 휴대폰이 앱을 멈추면 내용이 마지막 상태로 남으므로 '몇 시 시작'을 함께 적는다.
+  const NOTI_TAG = 'study-timer';
+  let notiSig = null;
+
+  function sessionStart() {
+    const a = S().timer.active;
+    if (!a) return null;
+    const starts = S().studyLogs.filter((l) => l.sessionId === a.sessionId).map((l) => l.start);
+    if (a.startedAt) starts.push(a.startedAt);
+    return starts.length ? Math.min(...starts) : null;
+  }
+
+  function syncNotification(now = Date.now()) {
+    const a = S().timer.active;
+    if (!a) {
+      if (notiSig !== 'none') { notiSig = 'none'; Notify.close(NOTI_TAG); }
+      return;
+    }
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const min = Math.floor(sessionElapsed(now) / 60000);
+    const running = !!a.startedAt;
+    const sig = `${a.sessionId}|${a.subjectId}|${running}|${min}`;
+    if (sig === notiSig) return;
+    notiSig = sig;
+    const sub = subjectOf(a.subjectId);
+    const st = sessionStart();
+    const title = running ? `⏱️ ${sub.name} 공부 중` : `⏸️ ${sub.name} 일시정지`;
+    const parts = [];
+    if (st) parts.push(`${U.hm(st)} 시작`);
+    if (min > 0) parts.push(`${U.fmtDuration(min * 60000)}째`);
+    const body = parts.join(' · ') + (running ? '' : ' (누르면 이어서 할 수 있어요)');
+    Notify.show(title, body, NOTI_TAG, { go: 'timer', silent: true, renotify: false });
+  }
+
   // ── 동작 ─────────────────────────────────────────
   /** 진행 중 구간을 기록으로 확정하고 일시정지 상태로 만든다 (Store.update 안에서 호출) */
   function closeSegment(s, now) {
@@ -236,6 +272,16 @@ const Timer = (() => {
           <b data-live="subj-today" data-id="${id}">${fmtDuration(bySubject[id])}</b></li>`).join('')}</ul>`;
   }
 
+  /** 알림이 꺼져 있으면 타이머 화면에서 켤 수 있게 안내 */
+  function notiHintHTML() {
+    if (!('Notification' in window) || Notification.permission !== 'default') return '';
+    return `
+      <section class="card noti-hint">
+        <p>🔔 알림을 켜면 공부 중일 때 휴대폰 알림창에 타이머가 표시돼요.</p>
+        <button class="btn sm primary" data-action="notify-permit">알림 켜기</button>
+      </section>`;
+  }
+
   function renderTimer(el) {
     const a = S().timer.active;
     const now = Date.now();
@@ -249,6 +295,7 @@ const Timer = (() => {
 
     el.innerHTML = `
       ${heroHTML(false)}
+      ${notiHintHTML()}
 
       <section class="card">
         <div class="card-head">
@@ -346,6 +393,7 @@ const Timer = (() => {
   App.registerHomeCard(5, () => heroHTML(true));
   App.registerHomeCard(40, homeCard);
   App.onTick(tick);
+  App.onTick(syncNotification);
 
   App.on('timer-start', (el) => start(el.dataset.id));
   App.on('timer-pause', pause);

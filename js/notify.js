@@ -7,21 +7,38 @@ const Notify = (() => {
   const S = () => Store.get();
   const supported = () => 'Notification' in window;
 
-  /** 브라우저 알림 띄우기 (허용된 경우에만) */
-  async function show(title, body, tag) {
+  /** 브라우저 알림 띄우기 (허용된 경우에만)
+   *  extra: { go: '누르면 갈 탭', silent, renotify } */
+  async function show(title, body, tag, extra = {}) {
     if (!supported() || Notification.permission !== 'granted') return false;
-    const opts = { body, tag, renotify: true, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png' };
+    const go = extra.go || 'home';
+    const opts = {
+      body, tag, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { go },
+      renotify: extra.renotify !== false, silent: !!extra.silent,
+    };
     try {
       // 안드로이드 크롬은 new Notification()을 막기 때문에 서비스 워커로 띄운다.
       const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
       if (reg) { await reg.showNotification(title, opts); return true; }
       const n = new Notification(title, opts);
-      n.onclick = () => { window.focus(); location.hash = 'home'; n.close(); };
+      n.onclick = () => { window.focus(); location.hash = go; n.close(); };
+      fallback[tag] = n;
       return true;
     } catch (e) {
       console.warn('알림을 띄우지 못했습니다', e);
       return false;
     }
+  }
+
+  const fallback = {}; // 서비스 워커 없이 띄운 알림 (닫을 때 사용)
+
+  /** 같은 tag의 알림 닫기 */
+  async function close(tag) {
+    if (fallback[tag]) { fallback[tag].close(); delete fallback[tag]; }
+    try {
+      const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+      if (reg) (await reg.getNotifications({ tag })).forEach((n) => n.close());
+    } catch (e) { /* 지원하지 않는 브라우저 */ }
   }
 
   async function askPermission() {
@@ -65,5 +82,5 @@ const Notify = (() => {
   });
   App.on('alert-clear', () => Store.update((s) => { s.alerts = []; }));
 
-  return { show, permissionHTML };
+  return { show, close, permissionHTML };
 })();

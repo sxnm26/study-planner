@@ -6,13 +6,14 @@ self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 // 알림을 누르면 열려 있는 앱으로 이동, 없으면 새로 연다.
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const url = new URL('./index.html#home', self.registration.scope).href;
+  const go = (e.notification.data && e.notification.data.go) || 'home';
+  const url = new URL(`./index.html#${go}`, self.registration.scope).href;
   e.waitUntil((async () => {
     const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const c of list) {
       if ('focus' in c) {
         await c.focus();
-        c.postMessage({ go: 'home' });
+        c.postMessage({ go });
         return;
       }
     }

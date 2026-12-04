@@ -41,7 +41,7 @@ const App = (() => {
 
   // 홈: 각 모듈이 등록한 카드를 순서대로 표시
   // 화면에 보이는 버전 — 코드를 고치면 index.html의 ?v= 값과 함께 올린다 (새 파일이 바로 쓰이도록)
-  const VERSION = '2026.12.04b';
+  const VERSION = '2026.12.04c';
   registerView('home', (el) => {
     el.innerHTML = homeCards.map((c) => c.render()).join('') + `<p class="hint center app-version">버전 ${VERSION}</p>`;
   });
