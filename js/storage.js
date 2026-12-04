@@ -27,6 +27,13 @@ const Store = (() => {
     },
   });
 
+  // 가족 프로필 기능 삭제: 그때 만든 다른 사람 데이터 정리 ('나'의 데이터는 studyApp.v1에 그대로 있음)
+  try {
+    Object.keys(localStorage)
+      .filter((k) => k === 'studyApp.profiles' || k.startsWith('studyApp.v1.'))
+      .forEach((k) => localStorage.removeItem(k));
+  } catch (e) { /* 무시 */ }
+
   const listeners = [];
   let state = load();
 
